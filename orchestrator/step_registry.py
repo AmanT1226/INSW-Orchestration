@@ -1,0 +1,211 @@
+"""
+STEP_REGISTRY — defines all 18 AP Close steps.
+Each step specifies its method and handler so the router knows what to call.
+
+Methods:
+  REST_API      → oracle_api_client
+  COMPUTER_USE  → selenium_agent
+  AI_ANALYSIS   → ai_engine
+  PYTHON        → data_processor
+"""
+
+from agents.api_client import (
+    check_import_logs,
+    send_expense_reminders,
+    run_expense_reimbursement,
+    validate_invoices_below_threshold,
+    run_create_accounting,
+    parse_create_accounting_report,
+    run_sweep_job,
+    parse_sweep_report,
+    download_multicurrency_report,
+    reconcile_ap_vs_gl,
+    run_trial_balance,
+    compare_trial_balance_vs_gl,
+)
+from agents.selenium_agent import (
+    disable_ap_interfaces,
+    open_accounting_period,
+    close_ap_period,
+    reenable_ap_interfaces,
+)
+from agents.ai_engine import (
+    run_invoice_ocr_validation,
+    investigate_accounting_errors,
+    investigate_variances,
+)
+from agents.data_processor import clean_multicurrency_data
+
+STEP_REGISTRY = [
+    {
+        "step_number": 0,
+        "name": "Disable AP Inbound Interfaces",
+        "method": "COMPUTER_USE",
+        "handler": disable_ap_interfaces,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Disable all AP interfaces to prevent mid-close postings",
+    },
+    {
+        "step_number": 1,
+        "name": "Ensure All Imports Are Cleared",
+        "method": "REST_API",
+        "handler": check_import_logs,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Query import job logs for failed/pending statuses",
+    },
+    {
+        "step_number": 2,
+        "name": "Send Expense Approval Reminders",
+        "method": "REST_API",
+        "handler": send_expense_reminders,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Query pending expense approvals and send reminders",
+    },
+    {
+        "step_number": 3,
+        "name": "Move Expenses into AP",
+        "method": "REST_API",
+        "handler": run_expense_reimbursement,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Submit Process Expense Reimbursements job via ESS",
+    },
+    {
+        "step_number": 4,
+        "name": "Validate Invoices (OCR + AI)",
+        "method": "AI_ANALYSIS",
+        "handler": run_invoice_ocr_validation,
+        "urgency": "medium",
+        "requires_hitl_before": False,
+        "description": "3-layer pipeline: Selenium retrieval → OCR → GPT-4o cross-validation",
+    },
+    {
+        "step_number": 5,
+        "name": "Run Create Accounting",
+        "method": "REST_API",
+        "handler": run_create_accounting,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Submit Create Accounting job via ESS Scheduler",
+    },
+    {
+        "step_number": 6,
+        "name": "Parse Create Accounting Report",
+        "method": "REST_API",
+        "handler": parse_create_accounting_report,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Extract and parse Create Accounting output via BI Publisher",
+    },
+    {
+        "step_number": 7,
+        "name": "Investigate Accounting Errors",
+        "method": "AI_ANALYSIS",
+        "handler": investigate_accounting_errors,
+        "urgency": "high",
+        "requires_hitl_before": False,
+        "description": "GPT-4o classifies errors and suggests corrective actions",
+    },
+    {
+        "step_number": 8,
+        "name": "Open New Accounting Period",
+        "method": "COMPUTER_USE",
+        "handler": open_accounting_period,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Navigate Manage Accounting Periods and open next period",
+    },
+    {
+        "step_number": 9,
+        "name": "Run Sweep Process",
+        "method": "REST_API",
+        "handler": run_sweep_job,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Submit Payables Unaccounted Transactions Sweep job",
+    },
+    {
+        "step_number": 10,
+        "name": "Parse Sweep Report",
+        "method": "REST_API",
+        "handler": parse_sweep_report,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Extract sweep report via BI Publisher and parse results",
+    },
+    {
+        "step_number": 11,
+        "name": "Download Multicurrency Report",
+        "method": "REST_API",
+        "handler": download_multicurrency_report,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Run INSW Multiple Currency Report via BI Publisher",
+    },
+    {
+        "step_number": 12,
+        "name": "Clean Multicurrency Data",
+        "method": "PYTHON",
+        "handler": clean_multicurrency_data,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Remove unaccounted transactions using Pandas",
+    },
+    {
+        "step_number": 13,
+        "name": "Reconcile AP vs GL",
+        "method": "REST_API",
+        "handler": reconcile_ap_vs_gl,
+        "urgency": "medium",
+        "requires_hitl_before": False,
+        "description": "Pull GL balances, compare with cleaned AP data, generate variance report",
+    },
+    {
+        "step_number": 14,
+        "name": "Investigate Variances",
+        "method": "AI_ANALYSIS",
+        "handler": investigate_variances,
+        "urgency": "high",
+        "requires_hitl_before": False,
+        "description": "GPT-4o investigates AP vs GL variances and suggests journal entries",
+    },
+    {
+        "step_number": 15,
+        "name": "Run Trial Balance",
+        "method": "REST_API",
+        "handler": run_trial_balance,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Submit Payables Trial Balance Report via ESS",
+    },
+    {
+        "step_number": 16,
+        "name": "Compare Trial Balance vs GL",
+        "method": "REST_API",
+        "handler": compare_trial_balance_vs_gl,
+        "urgency": "high",
+        "requires_hitl_before": False,
+        "description": "Extract trial balance, compare with GL, flag mismatches",
+    },
+    {
+        "step_number": 17,
+        "name": "Close AP Period",
+        "method": "COMPUTER_USE",
+        "handler": close_ap_period,
+        "urgency": "critical",
+        "requires_hitl_before": True,   # Mandatory human sign-off before close
+        "description": "Navigate Manage Accounting Periods and close current period",
+    },
+    {
+        "step_number": 18,
+        "name": "Re-Enable AP Interfaces",
+        "method": "COMPUTER_USE",
+        "handler": reenable_ap_interfaces,
+        "urgency": None,
+        "requires_hitl_before": False,
+        "description": "Re-enable only interfaces that were disabled in Step 0",
+    },
+]
